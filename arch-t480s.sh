@@ -94,8 +94,7 @@ systemctl enable bluetooth
 systemctl enable systemd-timesyncd
 systemctl enable nftables
 systemctl enable throttled
-systemctl enable auto-cpufreq
-#systemctl enable fwupd
+systemctl enable fwupd
 systemctl enable fstrim
 systemctl enable reflector
 
