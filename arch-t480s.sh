@@ -46,7 +46,7 @@ genfstab -U /mnt >> /mnt/etc/fstab
 arch-chroot /mnt /bin/bash << EOF
 set -e
 
-pacman -S --no-confirm ghostty feh ttf-liberation xorg-server xorg-xinit xorg-xrandr
+pacman -S --no-confirm ttf-liberation xorg-server xorg-xinit xorg-xrandr
 
 # Set locales
 ln -sf /usr/share/zoneinfo/"$TIMEZONE" /etc/localtime
