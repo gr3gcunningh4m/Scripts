@@ -37,16 +37,14 @@ mkswap /mnt/swapfile
 swapon /mnt/swapfile
 
 # Install system
-pacstrap -K /mnt base base-devel linux linux-firmware intel-ucode mesa vulkan-intel pipewire pipewire-pulse wireplumber bluez bluez-utils efibootmgr cryptsetup networkmanager neovim git nftables throttled fwupd reflector
+pacstrap -K /mnt base base-devel linux linux-firmware intel-ucode mesa vulkan-intel ttf-liberation xorg-server xorg-xinit xorg-xrandr pipewire pipewire-pulse wireplumber bluez bluez-utils efibootmgr cryptsetup networkmanager neovim git nftables throttled fwupd reflector
 
 # Generate fstab
 genfstab -U /mnt >> /mnt/etc/fstab
 
 # Chroot into linux installation
 arch-chroot /mnt /bin/bash << EOF
-set -e
-
-pacman -S --no-confirm ttf-liberation xorg-server xorg-xinit xorg-xrandr
+set -euo pipefail
 
 # Set locales
 ln -sf /usr/share/zoneinfo/"$TIMEZONE" /etc/localtime
