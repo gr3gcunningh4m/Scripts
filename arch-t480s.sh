@@ -47,18 +47,18 @@ arch-chroot /mnt /bin/bash << EOF
 set -euo pipefail
 
 # Set locales
-ln -sf /usr/share/zoneinfo/"$TIMEZONE" /etc/localtime
+ln -sf /usr/share/zoneinfo/America/Los_Angeles /etc/localtime
 hwclock --systohc
-echo "$LOCALE UTF-8" >> /etc/locale.gen
+echo "en_US.UTF-8 UTF-8" >> /etc/locale.gen
 locale-gen
-echo "LANG=$LOCALE" > /etc/locale.conf
+echo "LANG=en_US.UTF-8" > /etc/locale.conf
 
 # Set hostname
-echo "$HOSTNAME" > /etc/hostname
+echo "archlinux" > /etc/hostname
 cat <<EOB > /etc/hosts
 127.0.0.1     localhost
 ::1           localhost
-127.0.1.1     "$HOSTNAME".localdomain        "$HOSTNAME"
+127.0.1.1     archlinux.localdomain        archlinux
 EOB 
 
 # Configure initramfs
@@ -80,8 +80,8 @@ EOS
 
 # Add user
 echo "%wheel ALL=(ALL:ALL) ALL" >> /etc/sudoers.d/wheel
-useradd -m -G wheel "$USERNAME"
-passwd "$USERNAME"
+useradd -m -G wheel greg
+passwd greg
 
 # Lock root
 passwd --lock root
