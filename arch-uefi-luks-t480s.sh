@@ -15,12 +15,9 @@ umount -R /mnt 2>/dev/null || true
 cryptsetup close root 2>/dev/null || true
 
 # Partition disk
-wipefs -af "$DISK"
 sgdisk -Z "$DISK"
 sgdisk -n 1:0:+1G -t 1:ef00 -c 1:"EFI" "$DISK"
 sgdisk -n 2:0:0   -t 2:8300 -c 2:"ROOT" "$DISK"
-partprobe "$DISK"
-udevadm settle
 
 EFI_PART="${DISK}p1"
 ROOT_PART="${DISK}p2"
