@@ -75,7 +75,7 @@ sed -i 's/^\(HOOKS=([^)]*\)filesystems\([^)]*\))/\1encrypt filesystems\2)/' /etc
 mkinitcpio -P
 
 # Create boot entry
-efibootmgr --disk "${DISK}" --part 1 --create --label "Arch Linux" --loader /vmlinuz-linux --unicode 'cryptdevice=UUID=$(blkid -s UUID -o value "${ROOT_PART}"):root root=/dev/mapper/root resume_offset=$(filefrag -v /swapfile | awk $1=="0:" {print $4}' | tr -d '.') rw initrd=\intel-ucode.img initrd=\initramfs-linux.img' --verbose
+efibootmgr --disk /dev/nvme0n1 --part 1 --create --label "Arch Linux" --loader /vmlinuz-linux --unicode "cryptdevice=UUID=$(blkid -s UUID -o value /dev/nvme0n1p2):root root=/dev/mapper/root resume=/dev/mapper/root resume_offset=$(filefrag -v /swapfile | awk '$1=="0:" {gsub(/\./,"",$4); print $4; exit}') rw initrd=\\intel-ucode.img initrd=\\initramfs-linux.img" --verbose
 
 # Reflector configuration
 cat > /etc/xdg/reflector/reflector.conf <<EOT
