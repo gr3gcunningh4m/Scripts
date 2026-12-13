@@ -10,10 +10,17 @@ LOCALE="en_US.UTF-8"
 # Sync system clock
 timedatectl set-ntp true
 
+# Clean up previous state prior to re-running 
+umount -R /mnt 2>/dev/null || true
+cryptsetup close root 2>/dev/null || true
+
 # Partition disk
-sgdisk --zap-all "$DISK"
-sgdisk --new=1:0:+1G --typecode=1:ef00 --change-name=1:"EFI" "$DISK"
-sgdisk --new=2:0:0   --typecode=2:8300 --change-name=2:"ROOT" "$DISK"
+wipefs -af "$DISK"
+sgdisk -Z "$DISK"
+sgdisk -n 1:0:+1G -t 1:ef00 -c 1:"EFI" "$DISK"
+sgdisk -n 2:0:0   -t 2:8300 -c 2:"ROOT" "$DISK"
+partprobe "$DISK"
+udevadm settle
 
 EFI_PART="${DISK}p1"
 ROOT_PART="${DISK}p2"
@@ -37,46 +44,48 @@ mkswap /mnt/swapfile
 swapon /mnt/swapfile
 
 # Install system
-pacstrap -K /mnt base base-devel linux linux-firmware intel-ucode mesa vulkan-intel ttf-liberation xorg-server xorg-xinit xorg-xrandr pipewire pipewire-pulse wireplumber bluez bluez-utils efibootmgr cryptsetup networkmanager neovim git nftables throttled fwupd reflector
+pacstrap -K /mnt base base-devel linux linux-firmware intel-ucode mesa vulkan-intel grub efibootmgr cryptsetup networkmanager sudo neovim xorg-server pipewire pipewire-pulse wireplumber bluez bluez-utils nftables throttled fwupd reflector
 
 # Generate fstab
 genfstab -U /mnt >> /mnt/etc/fstab
 
 # Chroot into linux installation
-arch-chroot /mnt /bin/bash << EOF
-set -euo pipefail
+arch-chroot /mnt /bin/bash -e <<EOF
+# Set timezone
+ln -sf "/usr/share/zoneinfo/${TIMEZONE}" /etc/localtime
+hwclock --systohc
 
 # Set locales
-ln -sf /usr/share/zoneinfo/America/Los_Angeles /etc/localtime
-hwclock --systohc
-echo "en_US.UTF-8 UTF-8" >> /etc/locale.gen
+sed -i "s/^#${LOCALE} UTF-8/${LOCALE} UTF-8/" /etc/locale.gen
 locale-gen
-echo "LANG=en_US.UTF-8" > /etc/locale.conf
+echo "LANG=${LOCALE}" > /etc/locale.conf
+echo "KEYMAP=us" > /etc/vconsole.conf
 
 # Set hostname
-echo "archlinux" > /etc/hostname
-cat <<EOB > /etc/hosts
+echo "${HOSTNAME}" > /etc/hostname
+
+cat > /etc/hosts <<EOS
 127.0.0.1     localhost
 ::1           localhost
-127.0.1.1     archlinux.localdomain        archlinux
-EOB 
+127.0.1.1     "${HOSTNAME}".localdomain        "${HOSTNAME}"
+EOS ret
 
 # Configure initramfs
-sed -i 's/^HOOKS=(base udev autodetect modconf kms keyboard keymap consolefont block filesystems fsck)/HOOKS=(base udev autodetect modconf kms keyboard keymap consolefont block encrypt filesystems resume fsck)/' /etc/mkinitcpio.conf
+sed -i 's/^\(HOOKS=([^)]*\)filesystems\([^)]*\))/\1encrypt filesystems\2)/' /etc/mkinitcpio.conf
 mkinitcpio -P
 
 # Create boot entry
-efibootmgr --disk "$DISK" --part 1 --create --label "Arch Linux" --loader /vmlinuz-linux --unicode 'cryptdevice=UUID=$(blkid -s UUID -o value "$ROOT_PART"):root root=/dev/mapper/root resume_offset=$(filefrag -v /swapfile | awk '$1=="0:" {print $4}' | tr -d '.') rw initrd=\intel-ucode.img initrd=\initramfs-linux.img' --verbose
+efibootmgr --disk "${DISK}" --part 1 --create --label "Arch Linux" --loader /vmlinuz-linux --unicode 'cryptdevice=UUID=$(blkid -s UUID -o value "${ROOT_PART}"):root root=/dev/mapper/root resume_offset=$(filefrag -v /swapfile | awk $1=="0:" {print $4}' | tr -d '.') rw initrd=\intel-ucode.img initrd=\initramfs-linux.img' --verbose
 
 # Reflector configuration
-cat > /etc/xdg/reflector/reflector.conf << EOS
+cat > /etc/xdg/reflector/reflector.conf <<EOT
 --save /etc/pacman.d/mirrorlist
 --protocol https
 --country "United States"
 --sort rate
 --latest 20
 --age 12
-EOS
+EOT
 
 # Add user
 echo "%wheel ALL=(ALL:ALL) ALL" >> /etc/sudoers.d/wheel
@@ -98,7 +107,6 @@ systemctl enable reflector
 
 # Reduce swappiness
 echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swappiness.conf
-
 EOF
 
 umount -R /mnt
